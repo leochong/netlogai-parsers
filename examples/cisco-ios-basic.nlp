@@ -1,0 +1,65 @@
+-- NetLog Parser DSL Example
+-- Cisco IOS Basic Log Parser
+-- Version: 1.0
+
+parser_info = {
+    name = "Cisco IOS Basic Parser",
+    version = "1.0.0",
+    description = "Basic parser for Cisco IOS syslog messages",
+    vendor = "Cisco",
+    device_type = "ios",
+    supported_formats = {"syslog", "raw"}
+}
+
+-- Parse standard Cisco IOS syslog format
+-- Example: *Mar  1 00:00:15.000: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/1, changed state to up
+function parse_line(line)
+    local entry = {}
+
+    -- Match timestamp and message
+    local timestamp, facility, severity, mnemonic, message = line:match("(%*%w+%s+%d+%s+%d+:%d+:%d+%.%d+):%s+%%([%w_]+)%-(%d+)%-([%w_]+):%s+(.+)")
+
+    if timestamp and facility and severity and mnemonic and message then
+        entry.timestamp = timestamp
+        entry.facility = facility
+        entry.severity = tonumber(severity)
+        entry.mnemonic = mnemonic
+        entry.message = message
+        entry.device_type = "cisco_ios"
+        entry.log_level = get_severity_name(entry.severity)
+
+        -- Extract interface information if present
+        local interface = message:match("Interface ([%w/]+)")
+        if interface then
+            entry.interface = interface
+        end
+
+        return entry
+    end
+
+    return nil
+end
+
+-- Convert severity number to name
+function get_severity_name(severity)
+    local severity_map = {
+        [0] = "emergency",
+        [1] = "alert",
+        [2] = "critical",
+        [3] = "error",
+        [4] = "warning",
+        [5] = "notice",
+        [6] = "info",
+        [7] = "debug"
+    }
+
+    return severity_map[severity] or "unknown"
+end
+
+-- Validate parsed entry
+function validate_entry(entry)
+    return entry.timestamp ~= nil and
+           entry.facility ~= nil and
+           entry.severity ~= nil and
+           entry.message ~= nil
+end

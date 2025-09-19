@@ -1,0 +1,86 @@
+-- NetLog Parser DSL Example
+-- Palo Alto Firewall Log Parser
+-- Version: 1.0
+
+parser_info = {
+    name = "Palo Alto Firewall Parser",
+    version = "1.0.0",
+    description = "Parser for Palo Alto Networks firewall logs",
+    vendor = "Palo Alto Networks",
+    device_type = "palo_alto",
+    supported_formats = {"csv", "syslog"}
+}
+
+-- Parse Palo Alto CSV log format
+function parse_line(line)
+    local entry = {}
+
+    -- Split CSV fields
+    local fields = split_csv(line)
+
+    if #fields >= 23 then
+        entry.timestamp = fields[1]
+        entry.serial = fields[2]
+        entry.type = fields[3]
+        entry.subtype = fields[4]
+        entry.severity = fields[5]
+        entry.src_ip = fields[7]
+        entry.dst_ip = fields[8]
+        entry.src_port = fields[9]
+        entry.dst_port = fields[10]
+        entry.protocol = fields[11]
+        entry.action = fields[12]
+        entry.rule = fields[13]
+        entry.src_zone = fields[15]
+        entry.dst_zone = fields[16]
+        entry.device_type = "palo_alto"
+
+        -- Additional threat information for threat logs
+        if entry.type == "THREAT" then
+            entry.threat_id = fields[17]
+            entry.threat_name = fields[18]
+            entry.category = fields[19]
+        end
+
+        return entry
+    end
+
+    return nil
+end
+
+-- Split CSV line handling quoted fields
+function split_csv(line)
+    local fields = {}
+    local field = ""
+    local in_quotes = false
+    local i = 1
+
+    while i <= #line do
+        local char = line:sub(i, i)
+
+        if char == '"' then
+            in_quotes = not in_quotes
+        elseif char == ',' and not in_quotes then
+            table.insert(fields, field)
+            field = ""
+        else
+            field = field .. char
+        end
+
+        i = i + 1
+    end
+
+    -- Add the last field
+    table.insert(fields, field)
+
+    return fields
+end
+
+-- Validate parsed entry
+function validate_entry(entry)
+    return entry.timestamp ~= nil and
+           entry.type ~= nil and
+           entry.severity ~= nil and
+           entry.src_ip ~= nil and
+           entry.dst_ip ~= nil
+end
